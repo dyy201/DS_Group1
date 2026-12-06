@@ -75,21 +75,29 @@ public class WordCounter {
         return this.content.length();
     }
 
+    public String getContent() {
+        if (this.content == null) {
+            this.content = fetchContent();
+        }
+        return this.content != null ? this.content : "";
+    }
+
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 
-        System.out.println("請輸入 URL 與 Keyword (以空格分隔)：");
+        System.out.println("請輸入 URL 與 Keyword (以空格分隔)");
 
         String url = scanner.next();
         String keyword = scanner.next();
 
         WordCounter counter = new WordCounter(url);
         int count = counter.countKeyword(keyword);
-        int totalWords = counter.getTotalWordCount(); // 正常呼叫取得總字數
+        int totalWords = counter.getTotalWordCount();
 
         System.out.println(keyword + " 共出現了 " + count + " 次");
-        System.out.println("網站總字數：" + totalWords);
+        System.out.println("網站總字數 - " + totalWords);
 
         scanner.close();
     }
 }
+

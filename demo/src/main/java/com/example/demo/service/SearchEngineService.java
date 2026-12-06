@@ -1,8 +1,12 @@
 package com.example.demo.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -14,61 +18,66 @@ import com.example.demo.model.WebTree;
 @Service
 public class SearchEngineService {
 
-    // 讓 Spring Boot 自動幫你把大寫的 TavilySearchService 實體化並放進這個小寫變數裡
     @Autowired
     private TavilySearchService tavilySearchService;
 
-    // 把原本的 main 改寫成可接收前端關鍵字、並回傳排序結果清單的方法
     public List<WebTree> searchAndRank(String searchKeyword) {
+        String rawQuery = searchKeyword == null ? "" : searchKeyword.trim();
+        if (rawQuery.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        // 1. 建立精簡版預設關鍵字權重表，並動態加入使用者輸入的歌手名稱
+        ArrayList<Keywords> keywords = initDefaultKeywords();
+        keywords.add(new Keywords(rawQuery, 30.0));
+
+        // 2. 第一輪分析——執行 Stage 3 演唱會搜尋與多叉樹後序算分
+        System.out.println("====== 第一輪分析開始 (Stage 3 Initial Search) ======");
+        ArrayList<WebTree> firstRoundTrees = runStage3Analysis(rawQuery, keywords);
+
+        if (firstRoundTrees.isEmpty()) {
+            return firstRoundTrees;
+        }
+
+        // 3. Stage 4 核心——從第一輪高分網站中自動萃取出相關關鍵字
+        System.out.println("====== Stage 4 開始萃取相關關鍵字 (Derive Relative Keywords) ======");
+        List<Keywords> relativeKeywords = deriveRelativeKeywords(firstRoundTrees, keywords);
+
+        if (relativeKeywords.isEmpty()) {
+            System.out.println("未發現額外高頻關鍵字，直接回傳第一輪結果");
+            return firstRoundTrees;
+        }
+
+        // 將自動挖掘出的新關鍵字加入總權重表，並把最強的新詞加進搜尋字串 把前兩個常出現的詞再搜尋一次
+        keywords.addAll(relativeKeywords);
+        String expandedQuery = rawQuery + " " + relativeKeywords.get(0).name;
+        if (relativeKeywords.size() >= 2) {
+        expandedQuery += " " + relativeKeywords.get(1).name;
+        }
+
+        // 4. 第二輪迭代分析——帶著擴充後的關鍵字重複執行 Stage 3
+        System.out.println("====== 第二輪迭代分析開始 (Stage 4 Iterative Stage 3) ======");
+        ArrayList<WebTree> finalTrees = runStage3Analysis(expandedQuery, keywords);
+
+        // 印出最終排名結果
+        printFinalResults(finalTrees);
+
+        return finalTrees;
+    }
+
+    // 獨立封裝的 Stage 3 分析模組（只搜尋演唱會 -> 建樹 -> 後序算分 -> 排序）
+    private ArrayList<WebTree> runStage3Analysis(String queryBase, ArrayList<Keywords> keywords) {
         ArrayList<WebTree> trees = new ArrayList<>();
 
         try {
-            // 1. 保留你原本設定的關鍵字與權重
-            ArrayList<Keywords> keywords = new ArrayList<>();
-            keywords.add(new Keywords("見面會", 50.0));
-            keywords.add(new Keywords("巡迴", 50.0));
-            keywords.add(new Keywords("演唱會", 50.0));
-            keywords.add(new Keywords("拓元", 20.0));
-            keywords.add(new Keywords("tixCraft", 20.0));
-            keywords.add(new Keywords("KKTIX", 20.0));
-            keywords.add(new Keywords("寬宏", 20.0));
-            keywords.add(new Keywords("年代售票", 20.0));
-            keywords.add(new Keywords("ibon售票", 20.0));
-            keywords.add(new Keywords("Live Nation", 15.0));
-            keywords.add(new Keywords("tickets", 10.0));
-            keywords.add(new Keywords("concert information", 10.0));
-            keywords.add(new Keywords("演出地點", 10.0));
-            keywords.add(new Keywords("演出時間", 10.0));
-            keywords.add(new Keywords("演出日期", 10.0));
-            keywords.add(new Keywords("票價", 10.0));
-            keywords.add(new Keywords("VIP區", 10.0));
-            keywords.add(new Keywords("臺北小巨蛋", 10.0));
-            keywords.add(new Keywords("台北小巨蛋", 10.0));
-            keywords.add(new Keywords("臺北大巨蛋", 10.0));
-            keywords.add(new Keywords("台北大巨蛋", 10.0));
-            keywords.add(new Keywords("高雄巨蛋", 10.0));
-            keywords.add(new Keywords("高雄國家體育場", 10.0));
-            keywords.add(new Keywords("world tour", 5.0));
-            keywords.add(new Keywords("tour", 5.0));
-            keywords.add(new Keywords("concert", 5.0));
-            keywords.add(new Keywords("fanmeeting", 5.0));
-            keywords.add(new Keywords("2026年10月", 1.0));
-            keywords.add(new Keywords("2026年11月", 1.0));
-            keywords.add(new Keywords("2026年12月", 1.0));
-            keywords.add(new Keywords("2026.10", 1.0));
-            keywords.add(new Keywords("2026.11", 1.0));
-            keywords.add(new Keywords("2026.12", 1.0));
-            keywords.add(new Keywords("2026-10", 1.0));
-            keywords.add(new Keywords("2026-11", 1.0));
-            keywords.add(new Keywords("2026-12", 1.0));
-            keywords.add(new Keywords("2026", 1.0));
-            keywords.add(new Keywords("2027", 1.0));
+            // 自動補上「演唱會」（若使用者已自行輸入則不重複添加）
+            String concertQuery = queryBase + " 演唱會 2026 OR 2027";
+            System.out.println("送出搜尋 -> " + concertQuery);
 
-            // 2. 透過小寫變數呼叫你的搜尋功能，並傳入方法參數 searchKeyword
-            Map<String, String> searchResults = tavilySearchService.search(searchKeyword);
-            System.out.println("Tavily 搜尋到 " + searchResults.size() + " 個結果");
+            Map<String, String> searchResults = tavilySearchService.search(concertQuery);
+            System.out.println("Tavily 搜尋到 " + searchResults.size() + " 個網站");
 
-            // 3. 計算每個網頁的分數
+            // 建立網頁多叉樹並執行後序走訪計分
             for (Map.Entry<String, String> entry : searchResults.entrySet()) {
                 String title = entry.getKey();
                 String url = entry.getValue();
@@ -77,35 +86,129 @@ public class SearchEngineService {
                     WebPage webPage = new WebPage(url, title);
                     WebTree tree = new WebTree(webPage);
 
-                    tree.buildTree(2, 3); // 建立樹狀結構，最大深度 2，每個節點最多 3 個子節點
-                    tree.setPostOrderScore(keywords); // 計算每個節點的分數，並將子節點分數加權累加到父節點
-                    trees.add(tree);
+                    tree.buildTree(2, 2);
+                    tree.setPostOrderScore(keywords);
+
+                    // 過濾掉完全無關或過期年份被扣成50分以下的網站
+                    if (tree.getFinalSiteScore() > 50) {
+                        trees.add(tree);
+                    }
                 } catch (Exception siteEx) {
                     System.err.println("分析單一網站失敗 (" + url + ") - " + siteEx.getMessage());
                 }
             }
 
-            // 4. 依照 score 由高到低進行排序
+            // 純粹依照綜合平均分數由高到低進行排序
             trees.sort((treeA, treeB) -> Double.compare(treeB.getFinalSiteScore(), treeA.getFinalSiteScore()));
 
-            // 5. 在後端終端機保留印出結果方便除錯
-            System.out.println("---- stage 3 ranking results -----");
-            for (int i = 0; i < trees.size(); i++) {
-                WebTree tree = trees.get(i);
-                System.out.println("\nRank " + (i + 1) + ": " + tree.root.webPage.name 
-                                   + "\n| Average Site Score: " + tree.getFinalSiteScore()
-                                   + " (Total Pages: " + tree.root.getTreeSize() + ")"
-                                   + "\n| URL: " + tree.root.webPage.url);
-                System.out.println("網站樹狀結構：");
-                tree.printTree();
-                System.out.println("--------------------------------------------------");
-            }
-
         } catch (Exception e) {
-            System.err.println("計算過程發生錯誤：" + e.getMessage());
+            System.err.println("Stage 3 執行過程發生錯誤 - " + e.getMessage());
         }
 
-        // 6. 把排好序的結果交給 Controller 顯示在網頁上
         return trees;
+    }
+
+    // Stage 4 關鍵字萃取器（直接過濾重疊詞、無輔助方法、自動遞補找滿 3 個）
+    private List<Keywords> deriveRelativeKeywords(List<WebTree> topTrees, List<Keywords> existingKeywords) {
+        Map<String, Integer> wordFreq = new HashMap<>();
+
+        // 收集所有已知關鍵字名稱
+        List<String> knownTerms = new ArrayList<>();
+        for (Keywords kw : existingKeywords) {
+            knownTerms.add(kw.name);
+        }
+
+        // 只取第一輪排名前 5 名的高分網站來分析特徵詞彙
+        int limit = Math.min(5, topTrees.size());
+        for (int i = 0; i < limit; i++) {
+            WebTree tree = topTrees.get(i);
+            String titleText = tree.root.webPage.name != null ? tree.root.webPage.name : "";
+            String bodyText = tree.root.webPage.content != null ? tree.root.webPage.content : "";
+            String combinedText = titleText + " " + bodyText;
+
+            // 擷取 2 到 10 個字的連續中文詞彙進行統計
+            Matcher matcher = Pattern.compile("[\\u4e00-\\u9fa5]{2,5}").matcher(combinedText); // 中文詞彙或英文詞組
+            while (matcher.find()) {
+                String term = matcher.group().trim();
+                wordFreq.put(term, wordFreq.getOrDefault(term, 0) + 1);
+            }
+        }
+
+        // 使用 Max-Heap (PriorityQueue) 依照出現次數由高到低排序
+        PriorityQueue<Map.Entry<String, Integer>> maxHeap =
+            new PriorityQueue<>((a, b) -> b.getValue().compareTo(a.getValue()));
+        maxHeap.addAll(wordFreq.entrySet());
+
+        List<Keywords> derivedList = new ArrayList<>();
+        while (!maxHeap.isEmpty() && derivedList.size() < 5) { // 只萃取最多 5 個新關鍵字
+            Map.Entry<String, Integer> topEntry = maxHeap.poll();
+            String newTerm = topEntry.getKey();
+            int freq = topEntry.getValue();
+
+            // 出現次數未達 2 次就停止（因為後面次數只會更低）
+            if (freq < 2) {
+                break;
+            }
+
+            // 檢查這個新詞是否與已知關鍵字重複或互相包含（例如「巡迴演出」包含「巡迴」）
+            boolean isOverlap = false;
+            for (String existing : knownTerms) {
+                if (newTerm.contains(existing) || existing.contains(newTerm)) {
+                    isOverlap = true;
+                    break;
+                }
+            }
+
+            // 如果有重疊就跳過，繼續找下一個高頻詞
+            if (isOverlap) {
+                continue;
+            }
+
+            // 動態計算權重（每次 +2.0 分，最高上限 25.0 分）
+            double dynamicWeight = Math.min(freq * 2.0, 25.0);
+            derivedList.add(new Keywords(newTerm, dynamicWeight));
+
+            // 把剛選中的高頻率詞也加入已知清單，避免下一個候選詞跟它重複
+            knownTerms.add(newTerm);
+
+            System.out.println("Stage 4 萃取出相關關鍵字 -> " + newTerm
+                    + " (出現次數 " + freq + ", 設定權重 " + dynamicWeight + ")");
+        }
+
+        return derivedList;
+    }
+
+    // 精簡版預設關鍵字權重表（包含過期年份扣分機制）
+    private ArrayList<Keywords> initDefaultKeywords() {
+        ArrayList<Keywords> keywords = new ArrayList<>();
+        addBatch(keywords, 70.0, "見面會", "巡迴", "演唱會");
+        addBatch(keywords, 40.0, "world tour", "tour", "concert", "fanmeeting");
+        addBatch(keywords, 20.0, "拓元", "tixCraft", "KKTIX", "寬宏", "年代售票", "ibon售票", "Live Nation");
+        addBatch(keywords, 5.0, "tickets", "concert information", "演出地點", "演出時間", "演出日期",
+                 "票價", "VIP區", "臺北小巨蛋", "台北小巨蛋", "臺北大巨蛋", "台北大巨蛋", "高雄巨蛋", "高雄國家體育場");
+        addBatch(keywords, 40.0, "2026", "2027");
+        addBatch(keywords, -40.0, "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "演出結束");
+        addBatch(keywords, -40.0, "2026年1月", "2026年2月", "2026年3月", "2026年4月", "2026年5月", "2026年6月", "2026年7月", "2026年8月", "2026年9月", "2026年10月");
+        return keywords;
+    }
+
+    private void addBatch(List<Keywords> list, double weight, String... words) {
+        for (String word : words) {
+            list.add(new Keywords(word, weight));
+        }
+    }
+
+    private void printFinalResults(List<WebTree> trees) {
+        System.out.println("---- Stage 4 最終排名結果 -----");
+        for (int i = 0; i < trees.size(); i++) {
+            WebTree tree = trees.get(i);
+            System.out.println("\nRank " + (i + 1) + " - " + tree.root.webPage.name
+                    + "\n| Average Site Score - " + tree.getFinalSiteScore()
+                    + " (Total Pages - " + tree.root.getTreeSize() + ")"
+                    + "\n| URL - " + tree.root.webPage.url);
+            System.out.println("網站樹狀結構");
+            tree.printTree();
+            System.out.println("--------------------------------------------------");
+        }
     }
 }
