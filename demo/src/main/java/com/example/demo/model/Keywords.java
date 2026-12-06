@@ -1,3 +1,5 @@
+package com.example.demo.model;
+
 public class Keywords {
     public String name;
     public double weight;

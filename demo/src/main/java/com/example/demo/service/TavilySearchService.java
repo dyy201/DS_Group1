@@ -36,7 +36,10 @@ public class TavilySearchService {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("query", query);
-        body.put("max_results", 10);
+        body.put("max_results", 20);
+        body.put("language", "zh");
+        body.put("country", "taiwan");
+        body.put("exclude_domains", List.of("pinterest.com"));
 
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
 

@@ -1,3 +1,5 @@
+package com.example.demo.model;
+
 import java.io.IOException;
 import java.util.ArrayList;
 
@@ -6,6 +8,7 @@ public class WebPage {
     public String name;
     public WordCounter counter;
     public double score;
+    
 
     public WebPage(String url, String name) {
         this.url = url;
