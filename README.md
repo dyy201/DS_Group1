@@ -130,7 +130,3 @@ cd demo
 - 在前端顯示分數、頁面數、網站樹與 Stage 4 擴展出的關鍵字
 - 加入平行爬取與快取
 - Stage 6：與 ChatGPT / Gemini 的答案進行比較
-
-## 專案連結
-
-GitHub：<https://github.com/dyy201/DS_Group1>
