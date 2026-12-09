@@ -27,11 +27,11 @@ public class SearchEngineService {
             return new ArrayList<>();
         }
 
-        // 1. 建立精簡版預設關鍵字權重表，並動態加入使用者輸入的歌手名稱
+        // 1. 初始化關鍵字權重表 並將使用者輸入的搜尋字串加入權重表 歌手名字自動有100分
         ArrayList<Keywords> keywords = initDefaultKeywords();
         keywords.add(new Keywords(rawQuery, 100.0));
 
-        // 2. 第一輪分析——執行 Stage 3 演唱會搜尋與多叉樹後序算分
+        // 2. Stage 3 核心——搜尋演唱會相關網站、建立樹狀結構、後序走訪計分、排序
         System.out.println("====== 第一輪分析開始 (Stage 3 Initial Search) ======");
         ArrayList<WebTree> firstRoundTrees = runStage3Analysis(rawQuery, rawQuery, keywords);
 
