@@ -89,10 +89,15 @@ public class SearchEngineService {
                     tree.buildTree(2, 2);
                     tree.setPostOrderScore(keywords);
 
-                    // 過濾掉完全無關或過期年份被扣成50分以下的網站
-                    if (tree.getFinalSiteScore() > 50) {
+                    // 網站標題包含藝人的名字
+                    String targetArtist = artist.trim().toLowerCase(); // 將藝人名字轉為小寫以便比較
+                    String pageTitle = (title != null) ? title.toLowerCase() : "";
+
+                    // 過濾掉分數低於50分且不包含藝人名子的網站
+                    if (tree.getFinalSiteScore() > 50 && pageTitle.contains(targetArtist)) {
                         trees.add(tree);
                     }
+
                 } catch (Exception siteEx) {
                     System.err.println("分析單一網站失敗 (" + url + ") - " + siteEx.getMessage());
                 }
@@ -211,25 +216,6 @@ public class SearchEngineService {
         }
     }
 
-    private static final String[] ROUNDUP_WORDS = {
-        "總整理", "行事曆", "行程表", "上半年", "下半年", "必看", "大全", "清單", "總表", "roundup", "calendar", "schedule", "lineup", "list of"
-    };
-
-    private boolean isRoundupTitle(String title, String artist) {
-        if (title == null) {
-            return false;
-        }
-        String t = title.toLowerCase();
-        if (t.contains(artist.toLowerCase())) {
-            return false;
-        }
-        for (String w : ROUNDUP_WORDS) {
-            if (t.contains(w)) {
-                return true;
-            }
-        }
-        return false;
-    }
     
     private void printFinalResults(List<WebTree> trees) {
         System.out.println("---- Stage 4 最終排名結果 -----");
