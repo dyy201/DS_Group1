@@ -21,7 +21,7 @@ public class WebPage {
         double rawscore = 0.0;
 
         for (Keywords keyword : keywords) {
-            int count = counter.countKeyword(keyword.name);
+            int count = Math.min(counter.countKeyword(keyword.name), 10); // 限制每個關鍵字的最大計數為 10，避免像是維基百科之類的一直出現「演唱會」之類的文字分數被洗高
             rawscore += count * keyword.weight;
         }
 

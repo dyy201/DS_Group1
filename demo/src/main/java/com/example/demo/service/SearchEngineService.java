@@ -29,11 +29,11 @@ public class SearchEngineService {
 
         // 1. 建立精簡版預設關鍵字權重表，並動態加入使用者輸入的歌手名稱
         ArrayList<Keywords> keywords = initDefaultKeywords();
-        keywords.add(new Keywords(rawQuery, 30.0));
+        keywords.add(new Keywords(rawQuery, 100.0));
 
         // 2. 第一輪分析——執行 Stage 3 演唱會搜尋與多叉樹後序算分
         System.out.println("====== 第一輪分析開始 (Stage 3 Initial Search) ======");
-        ArrayList<WebTree> firstRoundTrees = runStage3Analysis(rawQuery, keywords);
+        ArrayList<WebTree> firstRoundTrees = runStage3Analysis(rawQuery, rawQuery, keywords);
 
         if (firstRoundTrees.isEmpty()) {
             return firstRoundTrees;
@@ -57,7 +57,7 @@ public class SearchEngineService {
 
         // 4. 第二輪迭代分析——帶著擴充後的關鍵字重複執行 Stage 3
         System.out.println("====== 第二輪迭代分析開始 (Stage 4 Iterative Stage 3) ======");
-        ArrayList<WebTree> finalTrees = runStage3Analysis(expandedQuery, keywords);
+        ArrayList<WebTree> finalTrees = runStage3Analysis(expandedQuery, rawQuery, keywords);
 
         // 印出最終排名結果
         printFinalResults(finalTrees);
@@ -66,12 +66,12 @@ public class SearchEngineService {
     }
 
     // 獨立封裝的 Stage 3 分析模組（只搜尋演唱會 -> 建樹 -> 後序算分 -> 排序）
-    private ArrayList<WebTree> runStage3Analysis(String queryBase, ArrayList<Keywords> keywords) {
+    private ArrayList<WebTree> runStage3Analysis(String queryBase, String artist, ArrayList<Keywords> keywords) {
         ArrayList<WebTree> trees = new ArrayList<>();
 
         try {
             // 自動補上「演唱會」（若使用者已自行輸入則不重複添加）
-            String concertQuery = queryBase + " 演唱會 2026 OR 2027";
+            String concertQuery = queryBase + " 演唱會 售票 2026 2027";
             System.out.println("送出搜尋 -> " + concertQuery);
 
             Map<String, String> searchResults = tavilySearchService.search(concertQuery);
@@ -181,14 +181,23 @@ public class SearchEngineService {
     // 精簡版預設關鍵字權重表（包含過期年份扣分機制）
     private ArrayList<Keywords> initDefaultKeywords() {
         ArrayList<Keywords> keywords = new ArrayList<>();
-        addBatch(keywords, 70.0, "見面會", "巡迴", "演唱會");
-        addBatch(keywords, 40.0, "world tour", "tour", "concert", "fanmeeting");
-        addBatch(keywords, 20.0, "拓元", "tixCraft", "KKTIX", "寬宏", "年代售票", "ibon售票", "Live Nation");
-        addBatch(keywords, 5.0, "tickets", "concert information", "演出地點", "演出時間", "演出日期",
-                 "票價", "VIP區", "臺北小巨蛋", "台北小巨蛋", "臺北大巨蛋", "台北大巨蛋", "高雄巨蛋", "高雄國家體育場");
-        addBatch(keywords, 40.0, "2026", "2027");
-        addBatch(keywords, -40.0, "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "演出結束");
-        addBatch(keywords, -40.0, "2026年1月", "2026年2月", "2026年3月", "2026年4月", "2026年5月", "2026年6月", "2026年7月", "2026年8月", "2026年9月", "2026年10月");
+        addBatch(keywords, 30.0, "售票時間", "開賣", "預售", "購票", "票價", "座位圖", "實名制",
+             "加場", "場次", "演出日期", "演出時間", "演出地點", "主辦單位", "VIP區", "身障席");
+        // 售票平台
+        addBatch(keywords, 30.0, "拓元", "tixCraft", "KKTIX", "寬宏", "年代售票", "ibon售票", "Live Nation");
+        // 場館
+        addBatch(keywords, 15.0, "臺北小巨蛋", "台北小巨蛋", "臺北大巨蛋", "台北大巨蛋", "高雄巨蛋", "高雄國家體育場");
+        // 泛用詞：到處都會出現，權重降低
+        addBatch(keywords, 10.0, "演唱會", "巡迴", "見面會", "world tour", "tour", "concert", "fanmeeting", "tickets");
+        // 年份
+        addBatch(keywords, 10.0, "2026", "2027");
+        addBatch(keywords, -20.0, "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016");
+        addBatch(keywords, -40.0, "演出結束");
+        addBatch(keywords, -40.0, "2026年1月", "2026年2月", "2026年3月", "2026年4月", "2026年5月",
+             "2026年6月", "2026年7月", "2026年8月", "2026年9月", "2026年10月");
+        // 離題內容：訂房旅遊與音樂作品類
+        addBatch(keywords, -15.0, "訂房", "住宿", "飯店", "民宿", "機票", "旅遊", "優惠碼", "折扣碼",
+             "專輯", "歌詞", "歌單", "單曲", "新歌", "排行榜", "緋聞");
         return keywords;
     }
 
