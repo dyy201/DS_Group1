@@ -181,12 +181,12 @@ public class SearchEngineService {
     // 精簡版預設關鍵字權重表（包含過期年份扣分機制）
     private ArrayList<Keywords> initDefaultKeywords() {
         ArrayList<Keywords> keywords = new ArrayList<>();
-        addBatch(keywords, 30.0, "售票時間", "開賣", "預售", "購票", "票價", "座位圖", "實名制",
+        addBatch(keywords, 50.0, "售票時間", "開賣", "預售", "購票", "票價", "座位圖", "實名制",
              "加場", "場次", "演出日期", "演出時間", "演出地點", "主辦單位", "VIP區", "身障席");
         // 售票平台
-        addBatch(keywords, 30.0, "拓元", "tixCraft", "KKTIX", "寬宏", "年代售票", "ibon售票", "Live Nation");
+        addBatch(keywords, 40.0, "拓元", "tixCraft", "KKTIX", "寬宏", "年代售票", "ibon售票", "Live Nation");
         // 場館
-        addBatch(keywords, 15.0, "臺北小巨蛋", "台北小巨蛋", "臺北大巨蛋", "台北大巨蛋", "高雄巨蛋", "高雄國家體育場", "dome", "arena", "stadium");
+        addBatch(keywords, 30.0, "臺北小巨蛋", "台北小巨蛋", "臺北大巨蛋", "台北大巨蛋", "高雄巨蛋", "高雄國家體育場", "dome", "arena", "stadium");
         // 演唱會
         addBatch(keywords, 10.0, "演唱會", "巡迴", "見面會", "world tour", "tour", "concert", "fanmeeting", "tickets");
         // 年份
