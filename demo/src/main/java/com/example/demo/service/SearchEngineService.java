@@ -29,7 +29,7 @@ public class SearchEngineService {
 
         // 1. 初始化關鍵字權重表 並將使用者輸入的搜尋字串加入權重表 歌手名字自動有100分
         ArrayList<Keywords> keywords = initDefaultKeywords();
-        keywords.add(new Keywords(rawQuery, 100.0));
+        keywords.add(new Keywords(rawQuery, 200.0));
 
         // 2. Stage 3 核心——搜尋演唱會相關網站、建立樹狀結構、後序走訪計分、排序
         System.out.println("====== 第一輪分析開始 (Stage 3 Initial Search) ======");
@@ -193,11 +193,11 @@ public class SearchEngineService {
         addBatch(keywords, 10.0, "2026", "2027");
         addBatch(keywords, -20.0, "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016");
         addBatch(keywords, -40.0, "演出結束");
-        addBatch(keywords, -40.0, "2026年1月", "2026年2月", "2026年3月", "2026年4月", "2026年5月",
+        addBatch(keywords, -60.0, "2026年1月", "2026年2月", "2026年3月", "2026年4月", "2026年5月",
              "2026年6月", "2026年7月", "2026年8月", "2026年9月", "2026年10月");
         // 離題：訂房旅遊與音樂作品類
-        addBatch(keywords, -15.0, "訂房", "住宿", "飯店", "民宿", "機票", "旅遊", "優惠碼", "折扣碼",
-             "專輯", "歌詞", "歌單", "單曲", "新歌", "排行榜", "緋聞", "八卦", "雜誌", "金融", "小說", "漫畫","遊戲");
+        addBatch(keywords, -40.0, "訂房", "住宿", "飯店", "民宿", "機票", "旅遊", "優惠碼", "折扣碼",
+             "專輯", "歌詞", "歌單", "單曲", "新歌", "排行榜", "緋聞", "八卦", "雜誌", "金融", "小說", "漫畫","遊戲", "名人", "花邊");
         return keywords;
     }
 
