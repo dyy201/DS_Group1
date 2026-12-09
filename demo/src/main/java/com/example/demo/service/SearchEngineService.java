@@ -211,6 +211,26 @@ public class SearchEngineService {
         }
     }
 
+    private static final String[] ROUNDUP_WORDS = {
+        "總整理", "行事曆", "行程表", "上半年", "下半年", "必看", "大全", "清單", "總表", "roundup", "calendar", "schedule", "lineup", "list of"
+    };
+
+    private boolean isRoundupTitle(String title, String artist) {
+        if (title == null) {
+            return false;
+        }
+        String t = title.toLowerCase();
+        if (t.contains(artist.toLowerCase())) {
+            return false;
+        }
+        for (String w : ROUNDUP_WORDS) {
+            if (t.contains(w)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
     private void printFinalResults(List<WebTree> trees) {
         System.out.println("---- Stage 4 最終排名結果 -----");
         for (int i = 0; i < trees.size(); i++) {
