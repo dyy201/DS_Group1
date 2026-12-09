@@ -209,28 +209,7 @@ public class SearchEngineService {
         for (String word : words) {
             list.add(new Keywords(word, weight));
         }
-    }
-
-    // 定義一組常見的「總整理」或「行事曆」等詞彙，用於過濾掉不相關的網站
-    private static final String[] ROUNDUP_WORDS = {
-        "總整理", "行事曆", "行程表", "上半年", "下半年", "必看", "大全", "清單", "總表", "roundup", "calendar", "schedule", "lineup", "list of"
-    };
-
-    private boolean isRoundupTitle(String title, String artist) {
-        if (title == null) {
-            return false;
-        }
-        String t = title.toLowerCase();
-        if (t.contains(artist.toLowerCase())) {
-            return false;
-        }
-        for (String w : ROUNDUP_WORDS) {
-            if (t.contains(w)) {
-                return true;
-            }
-        }
-        return false;
-    }
+    }    
     
     private void printFinalResults(List<WebTree> trees) {
         System.out.println("---- Stage 4 最終排名結果 -----");
