@@ -186,8 +186,8 @@ public class SearchEngineService {
         // 售票平台
         addBatch(keywords, 30.0, "拓元", "tixCraft", "KKTIX", "寬宏", "年代售票", "ibon售票", "Live Nation");
         // 場館
-        addBatch(keywords, 15.0, "臺北小巨蛋", "台北小巨蛋", "臺北大巨蛋", "台北大巨蛋", "高雄巨蛋", "高雄國家體育場");
-        // 泛用詞：到處都會出現，權重降低
+        addBatch(keywords, 15.0, "臺北小巨蛋", "台北小巨蛋", "臺北大巨蛋", "台北大巨蛋", "高雄巨蛋", "高雄國家體育場", "dome", "arena", "stadium");
+        // 演唱會
         addBatch(keywords, 10.0, "演唱會", "巡迴", "見面會", "world tour", "tour", "concert", "fanmeeting", "tickets");
         // 年份
         addBatch(keywords, 10.0, "2026", "2027");
@@ -195,9 +195,9 @@ public class SearchEngineService {
         addBatch(keywords, -40.0, "演出結束");
         addBatch(keywords, -40.0, "2026年1月", "2026年2月", "2026年3月", "2026年4月", "2026年5月",
              "2026年6月", "2026年7月", "2026年8月", "2026年9月", "2026年10月");
-        // 離題內容：訂房旅遊與音樂作品類
+        // 離題：訂房旅遊與音樂作品類
         addBatch(keywords, -15.0, "訂房", "住宿", "飯店", "民宿", "機票", "旅遊", "優惠碼", "折扣碼",
-             "專輯", "歌詞", "歌單", "單曲", "新歌", "排行榜", "緋聞");
+             "專輯", "歌詞", "歌單", "單曲", "新歌", "排行榜", "緋聞", "八卦", "雜誌", "金融", "小說", "漫畫","遊戲");
         return keywords;
     }
 
