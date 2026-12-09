@@ -191,7 +191,7 @@ public class SearchEngineService {
         addBatch(keywords, 10.0, "演唱會", "巡迴", "見面會", "world tour", "tour", "concert", "fanmeeting", "tickets");
         // 年份
         addBatch(keywords, 10.0, "2026", "2027");
-        addBatch(keywords, -20.0, "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016");
+        addBatch(keywords, -60.0, "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016");
         addBatch(keywords, -40.0, "演出結束");
         addBatch(keywords, -60.0, "2026年1月", "2026年2月", "2026年3月", "2026年4月", "2026年5月",
              "2026年6月", "2026年7月", "2026年8月", "2026年9月", "2026年10月");
