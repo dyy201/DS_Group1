@@ -38,7 +38,7 @@ public class TavilySearchService {
         body.put("query", query);
         body.put("max_results", 20);
         // 排除不相關的網站，避免搜尋結果被旅遊訂房、八卦娛樂等網站干擾 也排除售票網站 因其大部分禁止爬蟲
-        body.put("exclude_domains", List.of("pinterest.com", "trip.com", "booking.com", "tripadvisor.com", "youtube.com", "facebook.com", "instagram.com", "baidu.com", "gvm.com.tw", "tixcraft.com", "viagogo.com"));
+        body.put("exclude_domains", List.of("pinterest.com", "trip.com", "booking.com", "tripadvisor.com", "youtube.com", "facebook.com", "instagram.com", "baidu.com", "gvm.com.tw", "tixcraft.com", "viagogo.com", "vscinemas.com"));
 
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
 
