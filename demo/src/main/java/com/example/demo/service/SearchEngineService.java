@@ -211,6 +211,7 @@ public class SearchEngineService {
         }
     }
 
+    // 定義一組常見的「總整理」或「行事曆」等詞彙，用於過濾掉不相關的網站
     private static final String[] ROUNDUP_WORDS = {
         "總整理", "行事曆", "行程表", "上半年", "下半年", "必看", "大全", "清單", "總表", "roundup", "calendar", "schedule", "lineup", "list of"
     };
