@@ -8,32 +8,54 @@ public class WebPage {
     public String name;
     public WordCounter counter;
     public double score;
-    public String content = "";
+    public String content = "";         // 看得到的文字（標題 + 內文），供 Stage 4 使用
+    public String snippet = "";         // Tavily 提供的內容摘要，抓不到網頁時當備案
+    public boolean fetchFailed = false; // 是否無法讀取網頁內容
+
+    private static final int TITLE_BOOST = 3;   // 出現在 <title> 的關鍵字加權倍數
+    private static final int HEADING_BOOST = 2; // 出現在 <h1>~<h3> 的關鍵字加權倍數
 
     public WebPage(String url, String name) {
+        this(url, name, "");
+    }
+
+    public WebPage(String url, String name, String snippet) {
         this.url = url;
         this.name = name;
+        this.snippet = snippet == null ? "" : snippet;
         this.counter = new WordCounter(url);
         this.score = 0.0;
     }
 
     public void setScore(ArrayList<Keywords> keywords) throws IOException {
-        double rawscore = 0.0;
-
-        for (Keywords keyword : keywords) {
-            int count = Math.min(counter.countKeyword(keyword.name), 10); // 限制每個關鍵字的最大計數為 10，避免像是維基百科之類的一直出現「演唱會」之類的文字分數被洗高
-            rawscore += count * keyword.weight;
+        // 讀不到網頁時，改用標題 + Tavily 摘要，避免被擋的網站直接 0 分
+        String raw = counter.getContent();
+        if (raw.isEmpty()) {
+            this.fetchFailed = true;
+            if (!this.snippet.isEmpty()) {
+                counter.setContent(this.name + " " + this.snippet);
+            }
         }
 
-        // 取得網頁內容 
-        this.content = counter.getContent();
+        // 只取使用者看得到的文字，script、style、註解裡的字不計分
+        VisibleTextExtractor text = VisibleTextExtractor.parse(counter.getContent());
+        this.content = text.all();
 
-        int totalWords = counter.getTotalWordCount();
+        double rawscore = 0.0;
+        for (Keywords keyword : keywords) {
+            // 各區塊都設次數上限，避免重複堆字灌分
+            int bodyCount = Math.min(WordCounter.countIn(text.body, keyword.name), 10);
+            int titleCount = Math.min(WordCounter.countIn(text.title, keyword.name), 2);
+            int headingCount = Math.min(WordCounter.countIn(text.headings, keyword.name), 3);
+            rawscore += (bodyCount + titleCount * TITLE_BOOST + headingCount * HEADING_BOOST) * keyword.weight;
+        }
 
-        if (totalWords < 10) { // 如果總字數小於 10，直接使用 rawscore 作為分數
+        int totalWords = this.content.length();
+
+        if (totalWords < 10) { // 總字數小於 10，直接使用 rawscore
             this.score = rawscore;
         } else {
-            this.score = rawscore / Math.log10(totalWords); // 使用 log10 來計算分數 避免因為文章本身字數長而導致分數偏高的問題
+            this.score = rawscore / Math.log10(totalWords); // 避免文章本身字數長而導致分數偏高
         }
     }
 }

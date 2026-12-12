@@ -75,6 +75,11 @@ public class WordCounter {
         return this.content.length();
     }
 
+    // 抓不到網頁時，改用外部提供的文字（例如 Tavily 摘要）當作內容
+    public void setContent(String text) {
+        this.content = text;
+    }
+
     public String getContent() {
         if (this.content == null) {
             this.content = fetchContent();
@@ -100,4 +105,3 @@ public class WordCounter {
         scanner.close();
     }
 }
-
