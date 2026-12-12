@@ -274,7 +274,7 @@
                     return response.json();
                 })
                 .then(data => {
-                    const entries = Object.entries(data);
+                    const entries = data;
 
                     if (entries.length === 0) {
                         showStatus('沒有找到結果，換個關鍵字或輸入更完整的名稱試試');
@@ -282,7 +282,8 @@
                     }
 
                     let html = '<div class="summary">「' + esc(query) + '」共 ' + entries.length + ' 筆結果，依我們的計分由高到低排序</div>';
-                    entries.forEach(([title, url], i) => {
+                    entries.forEach((item, i) => {
+                        const title = item.title, url = item.url;
                         html += '<div class="result-card">' +
                                     '<div class="rank">' + (i + 1) + '</div>' +
                                     '<div class="info">' +

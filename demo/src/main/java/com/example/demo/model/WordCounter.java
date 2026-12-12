@@ -87,6 +87,14 @@ public class WordCounter {
         return this.content != null ? this.content : "";
     }
 
+    public static int countIn(String text, String keyword) {
+        if (text == null || text.isEmpty()) return 0;
+        String t = text.toLowerCase(), k = keyword.toLowerCase();
+    int c = 0, i = 0;
+    while ((i = t.indexOf(k, i)) != -1) { c++; i += k.length(); }
+        return c;
+    }
+
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 

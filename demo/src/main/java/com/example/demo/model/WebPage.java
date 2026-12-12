@@ -42,11 +42,13 @@ public class WebPage {
         this.content = text.all();
 
         double rawscore = 0.0;
+        
         for (Keywords keyword : keywords) {
-            // 各區塊都設次數上限，避免重複堆字灌分
-            int bodyCount = Math.min(WordCounter.countIn(text.body, keyword.name), 10);
-            int titleCount = Math.min(WordCounter.countIn(text.title, keyword.name), 2);
-            int headingCount = Math.min(WordCounter.countIn(text.headings, keyword.name), 3);
+            boolean negative = keyword.weight < 0;
+        // 扣分詞只要出現就扣，但最多算 1~2 次，避免因同一個扣分詞重錄出現扣太多次分
+            int bodyCount = Math.min(WordCounter.countIn(text.body, keyword.name), negative ? 2 : 10);
+            int titleCount = Math.min(WordCounter.countIn(text.title, keyword.name), negative ? 1 : 2);
+            int headingCount = Math.min(WordCounter.countIn(text.headings, keyword.name), negative ? 1 : 3);
             rawscore += (bodyCount + titleCount * TITLE_BOOST + headingCount * HEADING_BOOST) * keyword.weight;
         }
 
