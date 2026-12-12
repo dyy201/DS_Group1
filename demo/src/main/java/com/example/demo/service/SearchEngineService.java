@@ -1,6 +1,11 @@
 package com.example.demo.service;
 
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,11 +31,21 @@ public class SearchEngineService {
     private TavilySearchService tavilySearchService;
 
     // 很多網站上有 但跟演唱會關聯性不高的詞
-    private static final Set<String> STOP_WORDS = Set.of(
+    private static final Set<String> chinese_stop_words = Set.of(
         "首頁", "會員", "隱私", "服務", "相關", "更多", "我們", "關於",
          "網站", "資訊", "新聞", "最新", "分享", "搜尋", "客服", "條款", "政策",
         "版權", "所有", "公司", "查看", "點擊", "如果", "訂閱", "下載", "購物車",
         "常見問題", "使用", "提供", "以上", "以下", "請於", "本站", "進行", "目前");
+
+    private static final Set<String> english_stop_words = Set.of(
+        "the", "and", "for", "with", "you", "your", "are", "was", "will", "this", "that",
+        "from", "have", "has", "not", "but", "all", "can", "our", "more", "about", "into",
+        "home", "login", "sign", "menu", "search", "privacy", "policy", "cookie", "cookies",
+        "terms", "contact", "copyright", "rights", "reserved", "share", "follow", "news",
+        "click", "here", "read", "view", "page", "site", "website", "app", "download",
+        "facebook", "instagram", "twitter", "youtube", "line", "email", "account", "cart",
+        "https", "http", "www", "com", "html");
+
 
            public List<WebTree> searchAndRank(String searchKeyword) {
         String rawQuery = searchKeyword == null ? "" : searchKeyword.trim();
@@ -97,15 +112,28 @@ public class SearchEngineService {
             List<Hit> hits = tavilySearchService.searchWithSnippets(concertQuery);
             System.out.println("Tavily 搜尋到 " + hits.size() + " 個網站");
 
-            for (Hit hit : hits) {
-                try {
-                    WebTree tree = new WebTree(new WebPage(hit.url, hit.title, hit.snippet));
-                    tree.buildTree(1, 3, keywords);   // 深度 1、最多 3 個相關子頁
-                    tree.setPostOrderScore(keywords);
-                    trees.add(tree);
-                } catch (Exception siteEx) {
-                    System.err.println("分析單一網站失敗 (" + hit.url + ") - " + siteEx.getMessage());
+            // 同時分析最多 10 個網站，每個網站最多等 15 秒
+            ExecutorService pool = Executors.newFixedThreadPool(10);
+            try {
+                List<Future<WebTree>> futures = new ArrayList<>();
+                for (Hit hit : hits) {
+                    futures.add(pool.submit(() -> {
+                        WebTree tree = new WebTree(new WebPage(hit.url, hit.title, hit.snippet));
+                        tree.buildTree(1, 3, keywords);   // 深度 1、最多 3 個相關子頁
+                        tree.setPostOrderScore(keywords);
+                        return tree;
+                    }));
                 }
+                for (int i = 0; i < futures.size(); i++) {
+                    try {
+                        trees.add(futures.get(i).get(15, TimeUnit.SECONDS));
+                    } catch (Exception siteEx) {
+                        futures.get(i).cancel(true);
+                        System.err.println("分析單一網站失敗 (" + hits.get(i).url + ") - " + siteEx.getMessage());
+                    }
+                }
+            } finally {
+                pool.shutdownNow();
             }
         } catch (Exception e) {
             System.err.println("Stage 3 執行過程發生錯誤 - " + e.getMessage());
@@ -113,7 +141,7 @@ public class SearchEngineService {
         return trees;
     }
 
-    // 第 1 點：取代原本固定的 > 50 門檻 —— 必須提到歌手，而且分數大於 0
+    // 必須提到歌手，而且分數大於 0 (取分規則)
     private List<WebTree> filterAndSort(List<WebTree> trees, String artist) {
         List<WebTree> result = new ArrayList<>();
         for (WebTree tree : trees) {
@@ -125,7 +153,7 @@ public class SearchEngineService {
         return result;
     }
 
-    // 標題或內容要包含使用者輸入的每一個詞（例如「aespa 台北」兩個詞都要有）
+    // 標題或內容要包含使用者輸入的每一個詞
     private boolean mentionsArtist(WebTree tree, String artist) {
         WebPage page = tree.root.webPage;
         String text = ((page.name == null ? "" : page.name) + " " + page.content).toLowerCase();
@@ -138,7 +166,6 @@ public class SearchEngineService {
     }
 
     // Stage 4 關鍵字萃取器（直接過濾重疊詞、無輔助方法、自動遞補找滿 3 個）
-        // Stage 4 關鍵字萃取器：以「出現在幾個不同網站」為主要依據，總次數為次要依據
     private List<Keywords> deriveRelativeKeywords(List<WebTree> topTrees, List<Keywords> existingKeywords) {
         List<String> knownTerms = new ArrayList<>();
         for (Keywords kw : existingKeywords) {
@@ -149,6 +176,7 @@ public class SearchEngineService {
         Map<String, Integer> totalFreq = new HashMap<>(); // 這個詞總共出現幾次
         Pattern chineseRun = Pattern.compile("[\\u4e00-\\u9fa5]+");
 
+        // 只取前 5 個網站，避免太多網站導致計算量過大
         int limit = Math.min(5, topTrees.size());
         for (int i = 0; i < limit; i++) {
             WebPage page = topTrees.get(i).root.webPage;
@@ -165,6 +193,27 @@ public class SearchEngineService {
                     }
                 }
             }
+
+            // 英文：抓「連續的英文單字」，統計單字和兩個字的詞組
+            Matcher en = Pattern.compile("[A-Za-z][A-Za-z0-9'&-]*(?:\\s+[A-Za-z][A-Za-z0-9'&-]*)*").matcher(text);
+            while (en.find()) {
+                String[] words = en.group().toLowerCase().split("\\s+");
+                for (int w = 0; w < words.length; w++) {
+                    String w1 = words[w];
+                    boolean ok1 = w1.length() >= 3 && !english_stop_words.contains(w1);
+                    if (ok1) {
+                        local.merge(w1, 1, Integer::sum);                       // 單字
+                    }
+                    if (w + 1 < words.length) {
+                        String w2 = words[w + 1];
+                        boolean ok2 = w2.length() >= 3 && !english_stop_words.contains(w2);
+                        if (ok1 && ok2) {
+                            local.merge(w1 + " " + w2, 1, Integer::sum);        // 兩字詞組
+                        }
+                    }
+                }
+            }
+
             for (Map.Entry<String, Integer> e : local.entrySet()) {
                 docFreq.merge(e.getKey(), 1, Integer::sum);
                 totalFreq.merge(e.getKey(), e.getValue(), Integer::sum);
@@ -194,7 +243,7 @@ public class SearchEngineService {
             for (String existing : knownTerms) {
                 if (newTerm.contains(existing) || existing.contains(newTerm)) { skip = true; break; }
             }
-            for (String stop : STOP_WORDS) {
+            for (String stop : chinese_stop_words) {
                 if (newTerm.contains(stop)) { skip = true; break; }
             }
             if (skip) continue;
@@ -211,7 +260,7 @@ public class SearchEngineService {
         return derivedList;
     }
 
-    // 精簡版預設關鍵字權重表（包含過期年份扣分機制）
+    // 關鍵字權重表（包含過期年份扣分機制）
     private ArrayList<Keywords> initDefaultKeywords() {
         ArrayList<Keywords> keywords = new ArrayList<>();
         addBatch(keywords, 10.0, "2026", "2027");
