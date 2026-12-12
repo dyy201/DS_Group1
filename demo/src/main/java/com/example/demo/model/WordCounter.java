@@ -12,30 +12,23 @@ public class WordCounter {
     private String urlStr;
     private String content;
 
-    public WordCounter(String urlStr) {
+    // 抓取網頁內容並轉為字串
+         public WordCounter(String urlStr) {
         this.urlStr = urlStr;
     }
 
-    // 抓取網頁內容並轉為字串
+    // 改用 Jsoup 抓取：會自動判斷 UTF-8 / Big5 編碼，並設定逾時避免卡住
     private String fetchContent() {
-        StringBuilder ret = new StringBuilder();
         try {
-            URL url = new URL(this.urlStr);
-            URLConnection conn = url.openConnection();
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-
-            InputStream in = conn.getInputStream();
-            BufferedReader br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
-
-            String line;
-            while ((line = br.readLine()) != null) {
-                ret.append(line);
-            }
-            br.close();
+            return Jsoup.connect(this.urlStr)
+                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+                    .timeout(5000)
+                    .get()
+                    .outerHtml();
         } catch (Exception e) {
             System.err.println("連線失敗或網址無效：" + e.getMessage());
+            return "";
         }
-        return ret.toString();
     }
 
     // 計算關鍵字出現次數

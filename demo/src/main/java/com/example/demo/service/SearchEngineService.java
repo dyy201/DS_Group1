@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import java.util.Set;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,7 +25,14 @@ public class SearchEngineService {
     @Autowired
     private TavilySearchService tavilySearchService;
 
-        public List<WebTree> searchAndRank(String searchKeyword) {
+    // 很多網站上有 但跟演唱會關聯性不高的詞
+    private static final Set<String> STOP_WORDS = Set.of(
+        "首頁", "會員", "隱私", "服務", "相關", "更多", "我們", "關於",
+         "網站", "資訊", "新聞", "最新", "分享", "搜尋", "客服", "條款", "政策",
+        "版權", "所有", "公司", "查看", "點擊", "如果", "訂閱", "下載", "購物車",
+        "常見問題", "使用", "提供", "以上", "以下", "請於", "本站", "進行", "目前");
+
+           public List<WebTree> searchAndRank(String searchKeyword) {
         String rawQuery = searchKeyword == null ? "" : searchKeyword.trim();
         if (rawQuery.isEmpty()) {
             return new ArrayList<>();
@@ -49,11 +57,9 @@ public class SearchEngineService {
             return firstRanked;
         }
 
+        // 新詞全部拿來計分，但搜尋字串只加最可靠的 1 個
         keywords.addAll(relativeKeywords);
         String expandedQuery = rawQuery + " " + relativeKeywords.get(0).name;
-        if (relativeKeywords.size() >= 2) {
-            expandedQuery += " " + relativeKeywords.get(1).name;
-        }
 
         // 第二輪
         System.out.println("====== 第二輪迭代分析開始 (Stage 4 Iterative Stage 3) ======");
@@ -132,72 +138,76 @@ public class SearchEngineService {
     }
 
     // Stage 4 關鍵字萃取器（直接過濾重疊詞、無輔助方法、自動遞補找滿 3 個）
+        // Stage 4 關鍵字萃取器：以「出現在幾個不同網站」為主要依據，總次數為次要依據
     private List<Keywords> deriveRelativeKeywords(List<WebTree> topTrees, List<Keywords> existingKeywords) {
-        Map<String, Integer> wordFreq = new HashMap<>();
-
-        // 收集所有已知關鍵字名稱
         List<String> knownTerms = new ArrayList<>();
         for (Keywords kw : existingKeywords) {
-            knownTerms.add(kw.name);
+            knownTerms.add(kw.name.toLowerCase());
         }
 
-        // 只取第一輪排名前 5 名的高分網站來分析特徵詞彙
+        Map<String, Integer> docFreq = new HashMap<>();   // 這個詞出現在幾個不同網站
+        Map<String, Integer> totalFreq = new HashMap<>(); // 這個詞總共出現幾次
+        Pattern chineseRun = Pattern.compile("[\\u4e00-\\u9fa5]+");
+
         int limit = Math.min(5, topTrees.size());
         for (int i = 0; i < limit; i++) {
-            WebTree tree = topTrees.get(i);
-            String titleText = tree.root.webPage.name != null ? tree.root.webPage.name : "";
-            String bodyText = tree.root.webPage.content != null ? tree.root.webPage.content : "";
-            String combinedText = titleText + " " + bodyText;
+            WebPage page = topTrees.get(i).root.webPage;
+            String text = (page.name == null ? "" : page.name) + " " + page.content;
 
-            // 擷取 2 到 10 個字的連續中文詞彙進行統計
-            Matcher matcher = Pattern.compile("[\\u4e00-\\u9fa5]{2,5}").matcher(combinedText); // 中文詞彙或英文詞組
-            while (matcher.find()) {
-                String term = matcher.group().trim();
-                wordFreq.put(term, wordFreq.getOrDefault(term, 0) + 1);
+            // 這個網站內每個 2~4 字詞的出現次數
+            Map<String, Integer> local = new HashMap<>();
+            Matcher m = chineseRun.matcher(text);
+            while (m.find()) {
+                String run = m.group();
+                for (int len = 2; len <= 4; len++) {
+                    for (int s = 0; s + len <= run.length(); s++) {
+                        local.merge(run.substring(s, s + len), 1, Integer::sum);
+                    }
+                }
+            }
+            for (Map.Entry<String, Integer> e : local.entrySet()) {
+                docFreq.merge(e.getKey(), 1, Integer::sum);
+                totalFreq.merge(e.getKey(), e.getValue(), Integer::sum);
             }
         }
 
-        // 使用 Max-Heap (PriorityQueue) 依照出現次數由高到低排序
-        PriorityQueue<Map.Entry<String, Integer>> maxHeap =
-            new PriorityQueue<>((a, b) -> b.getValue().compareTo(a.getValue()));
-        maxHeap.addAll(wordFreq.entrySet());
+        // 至少要在 2 個不同網站出現（只有 1 個網站時放寬為 1）
+        int minDocs = Math.min(2, limit);
+
+        // Max-Heap：先比出現在幾個網站，一樣多再比總次數
+        PriorityQueue<String> maxHeap = new PriorityQueue<>((a, b) -> {
+            int c = docFreq.get(b) - docFreq.get(a);
+            return c != 0 ? c : totalFreq.get(b) - totalFreq.get(a);
+        });
+        for (String term : docFreq.keySet()) {
+            if (docFreq.get(term) >= minDocs && totalFreq.get(term) >= 2) {
+                maxHeap.add(term);
+            }
+        }
 
         List<Keywords> derivedList = new ArrayList<>();
-        while (!maxHeap.isEmpty() && derivedList.size() < 5) { // 只萃取最多 5 個新關鍵字
-            Map.Entry<String, Integer> topEntry = maxHeap.poll();
-            String newTerm = topEntry.getKey();
-            int freq = topEntry.getValue();
+        while (!maxHeap.isEmpty() && derivedList.size() < 3) {
+            String newTerm = maxHeap.poll();
 
-            // 出現次數未達 2 次就停止（因為後面次數只會更低）
-            if (freq < 2) {
-                break;
-            }
-
-            // 檢查這個新詞是否與已知關鍵字重複或互相包含（例如「巡迴演出」包含「巡迴」）
-            boolean isOverlap = false;
+            // 跟已知關鍵字或停用詞重疊就跳過（例如「會員登入」包含「會員」）
+            boolean skip = false;
             for (String existing : knownTerms) {
-                if (newTerm.contains(existing) || existing.contains(newTerm)) {
-                    isOverlap = true;
-                    break;
-                }
+                if (newTerm.contains(existing) || existing.contains(newTerm)) { skip = true; break; }
             }
-
-            // 如果有重疊就跳過，繼續找下一個高頻詞
-            if (isOverlap) {
-                continue;
+            for (String stop : STOP_WORDS) {
+                if (newTerm.contains(stop)) { skip = true; break; }
             }
+            if (skip) continue;
 
-            // 動態計算權重（每次 +2.0 分，最高上限 25.0 分）
-            double dynamicWeight = Math.min(freq * 2.0, 25.0);
+            // 出現在越多網站權重越高：2 個網站 10 分，最高 25 分
+            int docs = docFreq.get(newTerm);
+            double dynamicWeight = Math.min(docs * 5.0, 25.0);
             derivedList.add(new Keywords(newTerm, dynamicWeight));
-
-            // 把剛選中的高頻率詞也加入已知清單，避免下一個候選詞跟它重複
             knownTerms.add(newTerm);
 
             System.out.println("Stage 4 萃取出相關關鍵字 -> " + newTerm
-                    + " (出現次數 " + freq + ", 設定權重 " + dynamicWeight + ")");
+                    + " (出現在 " + docs + " 個網站, 共 " + totalFreq.get(newTerm) + " 次, 權重 " + dynamicWeight + ")");
         }
-
         return derivedList;
     }
 
