@@ -211,7 +211,7 @@ public class ShowSchedule {
 
     private static final int MAX_SHOWS = 100; // 每個網站最多列幾場
 
-    // 這個詞是不是地名，或包含地名（場館、城市、國家，中英文都算），給 Stage 4 萃取關鍵字時排除用
+    // 這個詞是不是地名或包含地名（如場館、城市、國家，中英文都算），給 Stage 4 萃取關鍵字時排除用
     //   中文：「台北小巨蛋」「台北場」「北小巨」這種包含地名、或是地名一部分的詞都算
     //   英文：要整個單字相同才算（避免「rome」把「romeo」也排除）
     public static boolean containsPlace(String term) {
